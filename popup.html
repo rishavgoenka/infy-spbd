@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Springboard Auto-Complete</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      width: 380px;
+      min-height: 200px;
+      background: #0f1117;
+      color: #e2e8f0;
+      font-size: 13px;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #1a1f2e 0%, #0d1b2a 100%);
+      border-bottom: 1px solid #2d3748;
+      padding: 14px 16px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #00d4aa, #0099ff);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .header-text h1 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 0.02em;
+    }
+
+    .header-text p {
+      font-size: 11px;
+      color: #718096;
+      margin-top: 1px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .status-dot.idle { background: #4a5568; }
+    .status-dot.running { background: #48bb78; animation: pulse 1.2s infinite; }
+    .status-dot.done { background: #00d4aa; }
+    .status-dot.error { background: #fc8181; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── Body ── */
+    .body { padding: 14px 16px; }
+
+    .not-on-site {
+      text-align: center;
+      padding: 24px 16px;
+      color: #718096;
+    }
+    .not-on-site .icon { font-size: 32px; margin-bottom: 8px; }
+    .not-on-site p { line-height: 1.5; }
+    .not-on-site a { color: #00d4aa; text-decoration: none; }
+
+    /* ── Stats Row ── */
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .stat-box .val {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 2px;
+    }
+    .stat-box .lbl { font-size: 10px; color: #718096; text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-box.total .val { color: #a0aec0; }
+    .stat-box.done .val { color: #48bb78; }
+    .stat-box.skip .val { color: #ed8936; }
+
+    /* ── Progress Bar ── */
+    .progress-wrap {
+      margin-bottom: 12px;
+    }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #718096;
+      margin-bottom: 4px;
+    }
+    .progress-bar {
+      height: 6px;
+      background: #2d3748;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #00d4aa, #0099ff);
+      border-radius: 99px;
+      transition: width 0.4s ease;
+    }
+
+    /* ── Current item ── */
+    .current-item {
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .current-item .ci-label { color: #718096; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+    .current-item .ci-title { color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .current-item .ci-type { color: #718096; font-size: 11px; margin-top: 2px; }
+
+    /* ── Item List ── */
+    .item-list-wrap {
+      max-height: 180px;
+      overflow-y: auto;
+      border: 1px solid #2d3748;
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+    .item-list-wrap::-webkit-scrollbar { width: 4px; }
+    .item-list-wrap::-webkit-scrollbar-track { background: #1a1f2e; }
+    .item-list-wrap::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 2px; }
+
+    .item-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-bottom: 1px solid #1a2035;
+      font-size: 12px;
+    }
+    .item-row:last-child { border-bottom: none; }
+
+    .item-row .ir-status {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+    }
+    .ir-status.pending { background: #2d3748; }
+    .ir-status.current { background: #3182ce; animation: pulse 1s infinite; }
+    .ir-status.done { background: #276749; color: #9ae6b4; }
+    .ir-status.skip { background: #744210; color: #fbd38d; }
+    .ir-status.error { background: #742a2a; color: #feb2b2; }
+    .ir-status.already { background: #1a4731; color: #68d391; }
+
+    .item-row .ir-title {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #cbd5e0;
+    }
+    .item-row.is-current .ir-title { color: #fff; font-weight: 600; }
+    .item-row.is-done .ir-title { color: #718096; }
+
+    .item-row .ir-type {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #2d3748;
+      color: #718096;
+      flex-shrink: 0;
+    }
+
+    /* ── Buttons ── */
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #00d4aa, #0099ff);
+      color: #0a0f1a;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+
+    .btn-danger {
+      background: #742a2a;
+      color: #fc8181;
+      border: 1px solid #9b2c2c;
+    }
+    .btn-danger:hover:not(:disabled) { background: #9b2c2c; }
+
+    .btn-secondary {
+      background: #2d3748;
+      color: #a0aec0;
+      border: 1px solid #4a5568;
+    }
+    .btn-secondary:hover:not(:disabled) { background: #3d4a5c; }
+
+    /* ── Options ── */
+    .options {
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .options-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: #a0aec0;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .option-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      color: #cbd5e0;
+      cursor: pointer;
+    }
+    .option-row:last-child { margin-bottom: 0; }
+    .option-row input[type=checkbox] {
+      accent-color: #00d4aa;
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+
+    /* ── Info message ── */
+    .info-msg {
+      font-size: 11px;
+      color: #718096;
+      text-align: center;
+      padding: 4px 0;
+    }
+    .info-msg.success { color: #48bb78; }
+    .info-msg.warn { color: #ed8936; }
+
+    /* ── Scan button ── */
+    .scan-section { margin-bottom: 12px; }
+    .scan-info {
+      font-size: 11px;
+      color: #718096;
+      margin-top: 6px;
+      text-align: center;
+    }
+
+    /* scrollbar for whole popup */
+    html::-webkit-scrollbar { width: 4px; }
+    html::-webkit-scrollbar-track { background: #0f1117; }
+    html::-webkit-scrollbar-thumb { background: #4a5568; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="logo">⚡</div>
+    <div class="header-text">
+      <h1>Springboard Auto-Complete</h1>
+      <p>Infosys Springboard helper</p>
+    </div>
+    <div class="status-dot idle" id="statusDot"></div>
+  </div>
+
+  <div class="body" id="mainBody">
+    <!-- Injected by popup.js -->
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
